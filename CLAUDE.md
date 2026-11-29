@@ -24,6 +24,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
     - `Traits/` — `AutocompleteTrait`, `ConfigTrait`, `EventTrait`, `ExportTrait`, `FilterTrait`, `ModelTrait`, `PaginationTrait`, `RequestTrait`, `ResourceTrait`, `SearchTrait`, `UpsertTrait`
     - `AutomaticCrudServiceProvider.php` — Service provider
 - `config/` — Publishable config file (`automatic-crud.php`)
+- `docs/` — Usage documentation, one file per topic, linked from `README.md`
 - `tests/` — Test suite
     - `Feature/` — HTTP-level tests (controller, search/pagination/sorting/validation)
     - `Unit/` — Unit tests (config, model resolution)
@@ -33,8 +34,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Key Concepts
 
 Feature behavior and usage — `CrudableController` actions and overrides, `UpsertTrait`, pagination/sorting, events, `SearchableInterface`,
-named configurations — is documented in `README.md`; treat it as the source of truth rather than re-describing it here. When behavior changes,
-update `README.md` (and `CHANGELOG.md`), not this section.
+named configurations — is documented in `docs/` (indexed in `README.md`); treat it as the source of truth rather than re-describing it here. When behavior
+changes, update the matching file in `docs/` (and `CHANGELOG.md`), not this section.
 
 ## Tests
 
