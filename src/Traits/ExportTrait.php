@@ -12,6 +12,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\LazyCollection;
 use Illuminate\Support\Str;
 use Iterator;
+use JG\LaravelAutomaticCrud\Enums\FilterOperator;
 use JG\LaravelAutomaticCrud\Helpers\QueryHelper;
 use RuntimeException;
 use Stringable;
@@ -42,6 +43,11 @@ trait ExportTrait
      */
     abstract protected function getIndexSortableColumns(): array;
 
+    /**
+     * @return array<int|string, string|FilterOperator|list<FilterOperator|string>>
+     */
+    abstract protected function getIndexFilterableColumns(): array;
+
     public function export(): StreamedResponse
     {
         $this->getResourceExportClass();
@@ -71,6 +77,14 @@ trait ExportTrait
     protected function getExportSortableColumns(): array
     {
         return $this->getIndexSortableColumns();
+    }
+
+    /**
+     * @return array<int|string, string|FilterOperator|list<FilterOperator|string>>
+     */
+    protected function getExportFilterableColumns(): array
+    {
+        return $this->getIndexFilterableColumns();
     }
 
     protected function getExportFileName(): string

@@ -73,6 +73,32 @@ final class PaginationTest extends CrudTestCase
     }
 
     #[Test]
+    public function pagination_links_keep_query_parameters(): void
+    {
+        Item::factory()->count(15)->create();
+
+        $this->getJson('/items?sort_by=name&filter[name]=x&page=1')
+            ->assertOk()
+            ->assertJsonPath('links.next', 'http://localhost/items?sort_by=name&filter%5Bname%5D=x&page=2');
+    }
+
+    #[Test]
+    public function pagination_links_keep_only_package_parameters_from_request_body(): void
+    {
+        Item::factory()->count(15)->create();
+
+        $this->json('GET', '/items', [
+            'filter' => ['name' => 'x'],
+            'sort_by' => 'name',
+            'sort_direction' => 'desc',
+            'per_page' => 5,
+            'extra' => 'value',
+        ])
+            ->assertOk()
+            ->assertJsonPath('links.next', 'http://localhost/items?filter%5Bname%5D=x&sort_by=name&sort_direction=desc&per_page=5&page=2');
+    }
+
+    #[Test]
     #[DataProvider('invalidPaginationQueryParamProvider')]
     public function invalid_pagination_query_param_falls_back_to_enabled_default(string $url): void
     {

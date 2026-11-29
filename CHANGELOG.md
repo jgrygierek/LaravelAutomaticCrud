@@ -2,9 +2,18 @@
 
 ## 1.7.0
 
+### Added
+
+- `?filter[<column>][<operator>]=<value>` filters `index`, `export`, and `autocomplete` by the columns returned from `get{Action}FilterableColumns()` (none by default), with the operators from `filtering.operators` unless a column lists its own.
+
 ### Changed
 
 - Requires Laravel 12.71+ or 13.40+, excluding framework versions with known security advisories.
+- `SearchTrait` requires `getConfig()` (from `ConfigTrait`), and `ExportTrait` and `AutocompleteTrait` require `getIndexFilterableColumns()` (from `SearchTrait`); `CrudableController` provides both.
+
+### Fixed
+
+- Pagination links keep the request's parameters instead of dropping `?sort_by` and other values.
 
 ## 1.6.0
 

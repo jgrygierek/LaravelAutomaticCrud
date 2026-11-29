@@ -143,6 +143,16 @@ final class PerPageTest extends CrudTestCase
     }
 
     #[Test]
+    public function pagination_links_keep_values_prepared_by_form_request(): void
+    {
+        Item::factory()->count(10)->create();
+
+        $this->getJson('/items-prepared-pagination?limit=4')
+            ->assertOk()
+            ->assertJsonPath('links.next', 'http://localhost/items-prepared-pagination?limit=4&per_page=4&page=2');
+    }
+
+    #[Test]
     public function page_uses_value_prepared_by_form_request(): void
     {
         Item::factory()->count(10)->create();

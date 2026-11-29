@@ -18,6 +18,9 @@ return [
                 'allow_pagination_override' => true,
                 'allow_per_page_override' => true,
             ],
+            'filtering' => [
+                'operators' => ['eq', 'in'],
+            ],
             'requests' => [
                 'force_custom' => false,
                 'only_validated' => false,

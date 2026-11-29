@@ -111,6 +111,29 @@ final class ExportTest extends CrudTestCase
     }
 
     #[Test]
+    public function export_filterable_columns_override_takes_precedence_over_index_filterable_columns(): void
+    {
+        $this->app->instance(ExportItemController::class, new class extends ExportItemController
+        {
+            protected function getIndexFilterableColumns(): array
+            {
+                return ['id'];
+            }
+
+            protected function getExportFilterableColumns(): array
+            {
+                return ['name'];
+            }
+        });
+        Item::factory()->create(['name' => 'Alpha']);
+        Item::factory()->create(['name' => 'Beta']);
+
+        $content = $this->get('/export-items/export?filter[name][in]=Beta,Gamma')->assertOk()->streamedContent();
+
+        $this->assertSame("id,name\r\n2,Beta\r\n", $content);
+    }
+
+    #[Test]
     public function adds_primary_key_as_tie_breaker_when_query_is_sorted(): void
     {
         Item::factory()->count(2)->create(['name' => 'Same']);
@@ -505,6 +528,22 @@ final class ExportTest extends CrudTestCase
         $this->getJson('/export-items/export?sort_by=name')
             ->assertUnprocessable()
             ->assertJsonValidationErrors('sort_by');
+    }
+
+    #[Test]
+    public function returns_422_before_streaming_when_filtering_by_column_outside_index_filterable_columns(): void
+    {
+        $this->app->instance(ExportItemController::class, new class extends ExportItemController
+        {
+            protected function getIndexFilterableColumns(): array
+            {
+                return ['id'];
+            }
+        });
+
+        $this->getJson('/export-items/export?filter[name]=Alpha')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('filter.name');
     }
 
     #[Test]

@@ -18,6 +18,8 @@ use JG\LaravelAutomaticCrud\Http\Interfaces\SearchableInterface;
 
 trait SearchTrait
 {
+    use FilterTrait;
+
     /**
      * @var array<int, string>|null
      */
@@ -40,7 +42,7 @@ trait SearchTrait
             ->modifyQuery($query)
             ->withoutGlobalScopes($this->withoutGlobalScopes());
 
-        return $this->applySorting($query, $request);
+        return $this->applySorting($this->applyFiltering($query, $request), $request);
     }
 
     protected function modifyQuery(Builder $query): Builder
@@ -121,20 +123,20 @@ trait SearchTrait
                 'sort_direction' => is_string($direction) ? strtolower($direction) : $direction,
             ],
             [
-                'sort_by' => [Rule::in($this->resolveSortableColumns())],
+                'sort_by' => [Rule::in($this->resolveActionColumns('Sortable'))],
                 'sort_direction' => ['nullable', Rule::enum(SortDirection::class)],
             ],
         )->validate();
     }
 
     /**
-     * @return array<int, string>
+     * @return array<int|string, mixed>
      */
-    private function resolveSortableColumns(): array
+    private function resolveActionColumns(string $type): array
     {
-        $method = sprintf('get%sSortableColumns', Str::ucfirst((string) Route::getCurrentRoute()?->getActionMethod()));
+        $method = sprintf('get%s%sColumns', Str::ucfirst((string) Route::getCurrentRoute()?->getActionMethod()), $type);
 
-        return method_exists($this, $method) ? $this->{$method}() : $this->getIndexSortableColumns();
+        return method_exists($this, $method) ? $this->{$method}() : $this->{sprintf('getIndex%sColumns', $type)}();
     }
 
     /**

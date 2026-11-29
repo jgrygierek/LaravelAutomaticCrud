@@ -21,7 +21,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
     - `Http/Controllers/` — `CrudableController` base class
     - `Http/Interfaces/` — `SearchableInterface`
     - `Http/Resources/` — `AutocompleteResource`
-    - `Traits/` — `AutocompleteTrait`, `ConfigTrait`, `EventTrait`, `ExportTrait`, `ModelTrait`, `PaginationTrait`, `RequestTrait`, `ResourceTrait`, `SearchTrait`, `UpsertTrait`
+    - `Traits/` — `AutocompleteTrait`, `ConfigTrait`, `EventTrait`, `ExportTrait`, `FilterTrait`, `ModelTrait`, `PaginationTrait`, `RequestTrait`, `ResourceTrait`, `SearchTrait`, `UpsertTrait`
     - `AutomaticCrudServiceProvider.php` — Service provider
 - `config/` — Publishable config file (`automatic-crud.php`)
 - `tests/` — Test suite
