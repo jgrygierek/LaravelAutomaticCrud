@@ -56,7 +56,10 @@ trait PaginationTrait
             ['*'],
             'page',
             max(1, (int) $request->input('page', 1)),
-        );
+        )->appends([
+            ...$request->query(),
+            ...$request->only(['filter', 'sort_by', 'sort_direction', 'per_page']),
+        ]);
     }
 
     private function canPaginateResults(Request $request): bool

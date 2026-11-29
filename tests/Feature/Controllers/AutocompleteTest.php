@@ -348,6 +348,30 @@ final class AutocompleteTest extends CrudTestCase
     }
 
     #[Test]
+    public function autocomplete_filterable_columns_override_takes_precedence_over_index_filterable_columns(): void
+    {
+        $this->bindController(new class extends AutocompleteItemController
+        {
+            protected function getIndexFilterableColumns(): array
+            {
+                return ['id'];
+            }
+
+            protected function getAutocompleteFilterableColumns(): array
+            {
+                return ['secret'];
+            }
+        });
+        Item::factory()->create(['name' => 'Laptop A']);
+        Item::factory()->create(['name' => 'Laptop B', 'secret' => 'hidden']);
+
+        $this->sendRequest(['q' => 'lap', 'filter' => ['secret' => 'hidden']])
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.label', 'Laptop B');
+    }
+
+    #[Test]
     public function autocomplete_sortable_columns_override_takes_precedence_over_index_sortable_columns(): void
     {
         $this->bindController(new class extends AutocompleteItemController
@@ -609,6 +633,22 @@ final class AutocompleteTest extends CrudTestCase
         $this->sendRequest(['q' => 'lap', 'sort_by' => 'name'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('sort_by');
+    }
+
+    #[Test]
+    public function returns_422_when_filtering_by_column_outside_index_filterable_columns(): void
+    {
+        $this->bindController(new class extends AutocompleteItemController
+        {
+            protected function getIndexFilterableColumns(): array
+            {
+                return ['id'];
+            }
+        });
+
+        $this->sendRequest(['q' => 'lap', 'filter' => ['name' => 'Laptop']])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('filter.name');
     }
 
     #[Test]

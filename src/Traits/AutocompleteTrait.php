@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use JG\LaravelAutomaticCrud\Enums\FilterOperator;
 use JG\LaravelAutomaticCrud\Helpers\QueryHelper;
 use JG\LaravelAutomaticCrud\Http\Resources\AutocompleteResource;
 use RuntimeException;
@@ -32,6 +33,11 @@ trait AutocompleteTrait
      * @return array<int, string>
      */
     abstract protected function getIndexSortableColumns(): array;
+
+    /**
+     * @return array<int|string, string|FilterOperator|list<FilterOperator|string>>
+     */
+    abstract protected function getIndexFilterableColumns(): array;
 
     /**
      * @return list<string>
@@ -71,6 +77,14 @@ trait AutocompleteTrait
         return $this->getIndexSortableColumns();
     }
 
+    /**
+     * @return array<int|string, string|FilterOperator|list<FilterOperator|string>>
+     */
+    protected function getAutocompleteFilterableColumns(): array
+    {
+        return $this->getIndexFilterableColumns();
+    }
+
     protected function getAutocompleteLabelColumn(): string
     {
         return array_values($this->getAutocompleteColumns())[0]
@@ -107,15 +121,9 @@ trait AutocompleteTrait
             return $query;
         }
 
-        $grammar = $query->getQuery()->getGrammar();
-        $pattern = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $term) . '%';
-
-        return QueryHelper::groupWheres($query)->where(static function (Builder $query) use ($columns, $grammar, $pattern): void {
+        return QueryHelper::groupWheres($query)->where(static function (Builder $query) use ($columns, $term): void {
             foreach ($columns as $column) {
-                $query->orWhereRaw(
-                    sprintf("%s like ? escape '!'", $grammar->wrap($query->qualifyColumn($column))),
-                    [$pattern],
-                );
+                QueryHelper::whereContains($query, $query->qualifyColumn($column), $term, 'or');
             }
         });
     }

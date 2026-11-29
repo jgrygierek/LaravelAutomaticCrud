@@ -21,6 +21,15 @@ final class QueryHelper
         return $query;
     }
 
+    public static function whereContains(Builder $query, string $column, string $term, string $boolean = 'and'): Builder
+    {
+        return $query->whereRaw(
+            sprintf("%s like ? escape '!'", $query->getQuery()->getGrammar()->wrap($column)),
+            ['%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $term) . '%'],
+            $boolean,
+        );
+    }
+
     public static function isSorted(Builder $query): bool
     {
         return !empty($query->getQuery()->orders);

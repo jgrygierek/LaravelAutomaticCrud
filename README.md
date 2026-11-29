@@ -16,6 +16,7 @@ Automatic CRUD controllers with custom configurations for Laravel 12 and 13.
     - [Namespace override](#namespace-override)
     - [Model class override](#model-class-override)
     - [Pagination and sorting](#pagination-and-sorting)
+    - [Filtering by columns](#filtering-by-columns)
     - [Customizing the query](#customizing-the-query)
     - [Looking up records by a custom key](#looking-up-records-by-a-custom-key)
     - [Skipping global scopes](#skipping-global-scopes)
@@ -149,6 +150,7 @@ Supported query parameters:
 | `?per_page`       | integer         | `10`    | Items per page (max `100`)   |
 | `?sort_by`        | sortable column | —       | Column to sort by            |
 | `?sort_direction` | `asc`, `desc`   | `asc`   | Sort direction               |
+| `?filter[…]`      | see below       | —       | Filter by columns            |
 
 Override pagination defaults in the controller:
 
@@ -194,7 +196,66 @@ A `?pagination` value that isn't a boolean or a `?per_page` value that isn't an 
 
 `?pagination=false` returns all items; disable it with `pagination.allow_pagination_override` to enforce the cap.
 
-Pagination reads its query parameters from the resolved `index` request, so values set in its `prepareForValidation()` apply.
+Pagination reads its query parameters from the resolved `index` request, so values set in its `prepareForValidation()` apply. Pagination links keep that request's
+query string and its `filter`, `sort_by`, `sort_direction`, and `per_page`, including prepared ones.
+
+### Filtering by columns
+
+Columns are filtered by `?filter[<column>][<operator>]=<value>`; `?filter[<column>]=<value>` is a shorthand for `eq`. Conditions are combined with `AND`, also several
+operators on the same column (`?filter[price][gte]=10&filter[price][lte]=20`).
+
+| Operator | Condition                                                                   |
+|----------|-----------------------------------------------------------------------------|
+| `eq`     | `=`                                                                         |
+| `neq`    | `!=` (rows with `NULL` don't match)                                         |
+| `gt`     | `>`                                                                         |
+| `gte`    | `>=`                                                                        |
+| `lt`     | `<`                                                                         |
+| `lte`    | `<=`                                                                        |
+| `like`   | contains the value; `%`, `_`, and `!` match literally                       |
+| `in`     | one of comma-separated values, trimmed (`?filter[status][in]=draft,active`) |
+| `null`   | `IS NULL` for a true value (`1`, `true`), `IS NOT NULL` for a false one     |
+
+No column is filterable by default — `?filter` is ignored until `getIndexFilterableColumns()` returns any. List a column to allow the default operators on it, or map it to
+its own operators (`FilterOperator` cases or names, or a single one):
+
+```php
+use JG\LaravelAutomaticCrud\Enums\FilterOperator;
+
+class ItemController extends CrudableController
+{
+    protected function getIndexFilterableColumns(): array
+    {
+        return [
+            'name',
+            'price' => [FilterOperator::Gte, FilterOperator::Lte],
+        ];
+    }
+}
+```
+
+The default operators are `eq` and `in`; set `filtering.operators` in the config, or override `defaultFilterOperators(): array` in the controller. Both take operator names
+or `FilterOperator` cases, and an unsupported name throws an `InvalidArgumentException`:
+
+```php
+class ItemController extends CrudableController
+{
+    protected function defaultFilterOperators(): array
+    {
+        return [FilterOperator::Eq, FilterOperator::In, FilterOperator::Null];
+    }
+}
+```
+
+`defaultSortableColumns()` returns the model's serialized table columns, if they should all be filterable. Columns are qualified with the model's table, so add a joined
+column with its table name (`categories.name`).
+
+Once a column is filterable, a filter on a column that isn't, an operator that isn't allowed, or a value that isn't a string (a boolean for `null`) fails with `422`. Values
+are trimmed, filters with an empty value are ignored, and `in` with no values matches nothing. Existing `where` clauses are grouped before the filters are added, so an ungrouped `orWhere()` in `modifyQuery()` or a `SearchableInterface`
+filter can't bypass them.
+
+`export` and `autocomplete` use `getExportFilterableColumns()` and `getAutocompleteFilterableColumns()`, which return `getIndexFilterableColumns()` unless overridden. Any
+other action calling `buildQuery()` uses `get{Action}FilterableColumns()` when the controller defines it, and `getIndexFilterableColumns()` otherwise.
 
 ### Customizing the query
 
@@ -392,7 +453,7 @@ class ItemController extends CrudableController
 Route::get('items/export', [ItemController::class, 'export']);
 ```
 
-It streams a CSV download (`items.csv`, UTF-8, `\r\n` line endings per RFC 4180) of every matching record, built from the same query as `index` — `SearchableInterface` filters, `modifyQuery()`, `withoutGlobalScopes()`, and `?sort_by`/`?sort_direction` all apply, but pagination doesn't.
+It streams a CSV download (`items.csv`, UTF-8, `\r\n` line endings per RFC 4180) of every matching record, built from the same query as `index` — `SearchableInterface` filters, `modifyQuery()`, `withoutGlobalScopes()`, `?filter`, and `?sort_by`/`?sort_direction` all apply, but pagination doesn't.
 
 Records are fetched from the database in chunks of `export.chunk_size` (5 000 by default, at least 1) and appended to the same file, so memory usage stays flat regardless of the total. Unsorted queries are chunked by primary key (`WHERE id > ?`, via `lazyById()`), so every chunk is equally fast regardless of table size — existing `where` clauses are grouped first, so an ungrouped `orWhere()` in `modifyQuery()` or a filter can't bypass the key condition; sorted queries (`?sort_by` or an `orderBy` in `modifyQuery()`) are chunked by `OFFSET`, with the primary key appended to the sort order so chunks never skip or repeat records. If `modifyQuery()` joins other tables, select the model's columns explicitly (e.g. `->select('items.*')`) — otherwise a joined table's `id` can overwrite the model's key and break chunking. An unsorted query on a model without a primary key can't be chunked and is read with a single query (`cursor()`), which skips eager loading. Override `getExportChunkSize(): int` in the controller to use a different chunk size for that controller. The first chunk is fetched before the response starts, so a failing query still returns an error status instead of an empty `200` download.
 
@@ -444,7 +505,7 @@ Route::get('items/autocomplete', [ItemController::class, 'autocomplete']);
 
 `GET /items/autocomplete?q=lap` returns up to `autocomplete.limit` (10 by default, at least 1) records where any of the columns contains the term from `?q` (set `autocomplete.term_parameter` to read another parameter), as `{"data": [...]}` without pagination `links`/`meta` and without a `count` query. Each record is resolved through `{Model}AutocompleteResource` (see [Resource class convention](#resource-class-convention)). Without one, the package's `AutocompleteResource` is used, returning `{"id": <primary key>, "label": <label column>}` — the label column is the first of `getAutocompleteColumns()`; override `getAutocompleteLabelColumn(): string` to use another one (required when the columns are empty). A `{Model}AutocompleteResource` extending `AutocompleteResource` receives the label column too.
 
-The query is built like `index` — `SearchableInterface` filters, `modifyQuery()`, `withoutGlobalScopes()`, and `?sort_by`/`?sort_direction` all apply (`sort_by` limited to `getAutocompleteSortableColumns()`, see [Pagination and sorting](#pagination-and-sorting)). Existing `where` clauses are grouped before the term condition is added, so an ungrouped `orWhere()` in `modifyQuery()` or a filter can't bypass it. `%`, `_`, and `!` in the term match literally, and case sensitivity follows the column's collation. Unless the query is already sorted (`?sort_by` or an `orderBy` in `modifyQuery()`), results are ordered by the label column and then the primary key, so the limited list is deterministic; override `applyAutocompleteOrder(Builder $query): Builder` to order them differently. Return `[]` from `getAutocompleteColumns()` to rely on filters only — the term and `min_length` are then ignored.
+The query is built like `index` — `SearchableInterface` filters, `modifyQuery()`, `withoutGlobalScopes()`, `?filter`, and `?sort_by`/`?sort_direction` all apply (limited to `getAutocompleteFilterableColumns()` and `getAutocompleteSortableColumns()`, see [Filtering by columns](#filtering-by-columns) and [Pagination and sorting](#pagination-and-sorting)). Existing `where` clauses are grouped before the term condition is added, so an ungrouped `orWhere()` in `modifyQuery()` or a filter can't bypass it. `%`, `_`, and `!` in the term match literally, and case sensitivity follows the column's collation. Unless the query is already sorted (`?sort_by` or an `orderBy` in `modifyQuery()`), results are ordered by the label column and then the primary key, so the limited list is deterministic; override `applyAutocompleteOrder(Builder $query): Builder` to order them differently. Return `[]` from `getAutocompleteColumns()` to rely on filters only — the term and `min_length` are then ignored.
 
 If the term is missing or shorter than `autocomplete.min_length` (3 by default), an empty list is returned without querying the database. With `min_length` set to `0`, an empty term returns the first records with no column conditions.
 
@@ -687,6 +748,9 @@ return [
                 'max_per_page'              => 100,
                 'allow_pagination_override' => true,
                 'allow_per_page_override'   => true,
+            ],
+            'filtering' => [
+                'operators' => ['eq', 'in'],
             ],
             'requests' => [
                 'force_custom'   => false,

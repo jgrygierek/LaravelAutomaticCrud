@@ -14,6 +14,7 @@ use JG\LaravelAutomaticCrud\Tests\Support\Models\SearchableItem;
 use JG\LaravelAutomaticCrud\Tests\Support\Models\SearchableItemWithConfigFilters;
 use JG\LaravelAutomaticCrud\Tests\Support\SearchTraitController;
 use JG\LaravelAutomaticCrud\Tests\TestCase;
+use JG\LaravelAutomaticCrud\Traits\ConfigTrait;
 use JG\LaravelAutomaticCrud\Traits\SearchTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -123,6 +124,7 @@ final class SearchTraitTest extends TestCase
 
         $controller = new class
         {
+            use ConfigTrait;
             use SearchTrait;
 
             public function getModelClass(): string

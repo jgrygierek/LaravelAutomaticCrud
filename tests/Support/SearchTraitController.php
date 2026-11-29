@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace JG\LaravelAutomaticCrud\Tests\Support;
 
 use Illuminate\Database\Eloquent\Builder;
+use JG\LaravelAutomaticCrud\Traits\ConfigTrait;
 use JG\LaravelAutomaticCrud\Traits\SearchTrait;
 
 class SearchTraitController
 {
+    use ConfigTrait;
     use SearchTrait;
 
     public function __construct(
